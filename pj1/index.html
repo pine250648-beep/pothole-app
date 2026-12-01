@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>ระบบตรวจจับหลุมบนถนน</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="app">
+  <section class="view" id="v-start">
+    <div class="center"><button class="big" data-v="auth">เริ่มต้นใช้งาน</button></div>
+  </section>
+
+  <section class="view" id="v-auth" hidden>
+    <form class="form" id="authForm">
+      <div class="tabs">
+        <button type="button" id="tLogin" class="on">เข้าสู่ระบบ</button>
+        <button type="button" id="tSign">สมัครสมาชิก</button>
+      </div>
+      <input id="email" type="email" placeholder="อีเมล" aria-label="อีเมล" autocomplete="email" required>
+      <input id="pass" type="password" placeholder="รหัสผ่าน (อย่างน้อย 6 ตัว)" aria-label="รหัสผ่าน" autocomplete="current-password" required>
+      <button type="submit" class="go" id="authBtn">เข้าสู่ระบบ</button>
+      <button type="button" class="forgot" id="forgot">ลืมรหัสผ่าน</button>
+      <p id="authMsg" class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <section class="view" id="v-reset" hidden>
+    <form class="form" id="resetForm">
+      <div class="title">ตั้งรหัสผ่านใหม่</div>
+      <input id="newPass" type="password" placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)" aria-label="รหัสผ่านใหม่" autocomplete="new-password" required>
+      <button type="submit" class="go" id="resetBtn">บันทึกรหัสผ่านใหม่</button>
+      <p id="resetMsg" class="msg" role="status"></p>
+    </form>
+  </section>
+
+  <section class="view" id="v-map" hidden>
+    <form class="top" id="searchForm">
+      <input id="q" placeholder="ค้นหาสถานที่" aria-label="ค้นหาสถานที่">
+      <div class="legend">
+        <span><i style="background:#ff2d55"></i>รุนแรง</span>
+        <span><i style="background:#ffc400"></i>ปานกลาง</span>
+        <span><i style="background:#34c759"></i>น้อย</span>
+      </div>
+    </form>
+    <div id="map"></div>
+    <button class="locbtn" id="locBtn" aria-label="ตำแหน่งปัจจุบัน" title="ตำแหน่งปัจจุบัน">◎</button>
+    <button class="mapbtn" data-v="report" aria-label="แจ้งหลุมใหม่">แจ้งหลุม</button>
+  </section>
+
+  <section class="view" id="v-data" hidden>
+    <div class="title">ข้อมูลหลุมบนถนน</div>
+    <div class="chips" id="chips">
+      <button data-f="all" class="on">ทั้งหมด</button>
+      <button data-f="pending">รอตรวจสอบ</button>
+      <button data-f="repairing">กำลังซ่อม</button>
+      <button data-f="repaired">ซ่อมแล้ว</button>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section class="view" id="v-stats" hidden>
+    <div class="title">สถิติการแจ้งเตือน</div>
+    <div class="range" id="range">
+      <button data-d="7">7วัน</button>
+      <button data-d="30">30วัน</button>
+      <button data-d="0" class="on">ทั้งหมด</button>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section class="view" id="v-profile" hidden>
+    <div class="pro">
+      <div class="av">☺</div>
+      <span id="pEmail"></span>
+    </div>
+    <div class="menu">
+      <button class="out" id="logout">ออกจากระบบ</button>
+      <button data-info="about">เกี่ยวกับแอป</button>
+      <button data-info="contact">ติดต่อเรา</button>
+      <button data-info="privacy">นโยบายความเป็นส่วนตัว</button>
+    </div>
+  </section>
+
+  <section class="view" id="v-report" hidden>
+    <div class="form">
+      <div class="title">แจ้งหลุมใหม่</div>
+      <label class="file">ถ่ายหรือเลือกรูปหลุม<input id="photo" type="file" accept="image/*" capture="environment"></label>
+      <img id="prev" alt="ตัวอย่างรูปหลุม" hidden>
+      <input id="pname" placeholder="ชื่อ/ที่ตั้งหลุม เช่น ถนนหน้าตลาด" aria-label="ชื่อหลุม">
+      <select id="sev" aria-label="ระดับความรุนแรง">
+        <option value="low">น้อย</option>
+        <option value="medium">ปานกลาง</option>
+        <option value="high">รุนแรง</option>
+      </select>
+      <p id="rNote" class="msg">ยังไม่ได้เลือกรูป</p>
+      <p id="gps" class="msg">กำลังหาพิกัด…</p>
+      <div class="gps-actions">
+        <button type="button" class="subbtn" id="retryGps">หาพิกัดใหม่</button>
+        <button type="button" class="subbtn" id="pickOnMap">ปักหมุดบนแผนที่</button>
+      </div>
+      <div id="pickMapWrap" hidden>
+        <div id="pickMap"></div>
+        <p class="msg">แตะบนแผนที่เพื่อเลือกตำแหน่งหลุม</p>
+      </div>
+      <button class="go" id="submit">ส่งแจ้งหลุม</button>
+      <button class="forgot" data-v="map" style="color:#555">ยกเลิก</button>
+    </div>
+  </section>
+
+  <nav id="nav" hidden>
+    <button data-v="map">แผนที่</button>
+    <button data-v="data">ข้อมูล</button>
+    <button data-v="stats">สถิติ</button>
+    <button class="me" data-v="profile" aria-label="โปรไฟล์">☺</button>
+  </nav>
+
+  <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <b id="modalTitle"></b>
+        <button type="button" id="modalClose" aria-label="ปิด">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
